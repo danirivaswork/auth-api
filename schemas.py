@@ -1,0 +1,13 @@
+from pydantic import BaseModel, EmailStr
+
+class UsuarioCrear(BaseModel):
+    email: EmailStr
+    password: str
+
+class UsuarioRespuesta(BaseModel):
+    id: int
+    email: str
+    rol: str
+
+    class Config:
+        from_attributes = True
