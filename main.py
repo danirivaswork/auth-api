@@ -1,3 +1,4 @@
+
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -5,6 +6,10 @@ from database import engine, SessionLocal, Base
 import models
 import schemas
 from auth_utils import hashear_password, verificar_password
+
+from jwt_utils import crear_access_token
+
+from jwt_utils import obtener_usuario_actual
 
 Base.metadata.create_all(bind=engine)
 
@@ -44,4 +49,10 @@ def login(credenciales: schemas.UsuarioLogin, db: Session = Depends(get_db)):
     if not usuario or not verificar_password(credenciales.password, usuario.password_hash):
         raise HTTPException(status_code=401, detail="Email o contraseña incorrectos")
 
-    return {"mensaje": f"Bienvenido, {usuario.email}"}
+    access_token = crear_access_token(data={"sub": usuario.email})
+
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@app.get("/perfil", response_model=schemas.UsuarioRespuesta)
+def leer_perfil(usuario_actual: models.Usuario = Depends(obtener_usuario_actual)):
+    return usuario_actual
