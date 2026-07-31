@@ -15,3 +15,6 @@ class UsuarioRespuesta(BaseModel):
 class UsuarioLogin(BaseModel):
     email: EmailStr
     password: str
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str

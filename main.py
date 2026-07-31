@@ -7,9 +7,7 @@ import models
 import schemas
 from auth_utils import hashear_password, verificar_password
 
-from jwt_utils import crear_access_token
-
-from jwt_utils import obtener_usuario_actual
+from jwt_utils import crear_access_token, crear_refresh_token, validar_refresh_token, revocar_refresh_token, obtener_usuario_actual
 
 Base.metadata.create_all(bind=engine)
 
@@ -50,9 +48,41 @@ def login(credenciales: schemas.UsuarioLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Email o contraseña incorrectos")
 
     access_token = crear_access_token(data={"sub": usuario.email})
+    refresh_token = crear_refresh_token(usuario.email)
 
-    return {"access_token": access_token, "token_type": "bearer"}
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
 
 @app.get("/perfil", response_model=schemas.UsuarioRespuesta)
 def leer_perfil(usuario_actual: models.Usuario = Depends(obtener_usuario_actual)):
     return usuario_actual
+
+@app.post("/refresh")
+def refrescar_token(datos: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
+    email = validar_refresh_token(datos.refresh_token)
+
+    if email is None:
+        raise HTTPException(status_code=401, detail="Refresh token inválido o expirado")
+
+    usuario = db.query(models.Usuario).filter(models.Usuario.email == email).first()
+    if usuario is None:
+        raise HTTPException(status_code=401, detail="Refresh token inválido o expirado")
+
+    revocar_refresh_token(datos.refresh_token)
+
+    nuevo_access_token = crear_access_token(data={"sub": usuario.email})
+    nuevo_refresh_token = crear_refresh_token(usuario.email)
+
+    return {
+        "access_token": nuevo_access_token,
+        "refresh_token": nuevo_refresh_token,
+        "token_type": "bearer"
+    }
+
+@app.post("/logout")
+def logout(datos: schemas.RefreshTokenRequest):
+    revocar_refresh_token(datos.refresh_token)
+    return {"mensaje": "Sesión cerrada correctamente"}

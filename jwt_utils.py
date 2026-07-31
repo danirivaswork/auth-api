@@ -15,6 +15,27 @@ def crear_access_token(data: dict) -> str:
     to_encode.update({"exp": expira})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
+import secrets
+from redis_client import redis_client
+
+REFRESH_TOKEN_EXPIRE_DAYS = 7
+
+def crear_refresh_token(email: str) -> str:
+    refresh_token = secrets.token_urlsafe(32)
+    redis_client.setex(
+        f"refresh_token:{refresh_token}",
+        timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS),
+        email
+    )
+    return refresh_token
+
+def validar_refresh_token(refresh_token: str) -> str | None:
+    email = redis_client.get(f"refresh_token:{refresh_token}")
+    return email
+
+def revocar_refresh_token(refresh_token: str):
+    redis_client.delete(f"refresh_token:{refresh_token}")
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
