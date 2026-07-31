@@ -1,5 +1,5 @@
 
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from database import engine, SessionLocal, Base
@@ -9,9 +9,17 @@ from auth_utils import hashear_password, verificar_password
 
 from jwt_utils import crear_access_token, crear_refresh_token, validar_refresh_token, revocar_refresh_token, obtener_usuario_actual, requerir_rol
 
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
+
+limiter = Limiter(key_func=get_remote_address, storage_uri="redis://localhost:6379")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 def get_db():
     db = SessionLocal()
@@ -41,7 +49,8 @@ def registrar_usuario(usuario: schemas.UsuarioCrear, db: Session = Depends(get_d
     return nuevo_usuario
 
 @app.post("/login")
-def login(credenciales: schemas.UsuarioLogin, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def login(request: Request, credenciales: schemas.UsuarioLogin, db: Session = Depends(get_db)):
     usuario = db.query(models.Usuario).filter(models.Usuario.email == credenciales.email).first()
 
     if not usuario or not verificar_password(credenciales.password, usuario.password_hash):
