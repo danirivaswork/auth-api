@@ -7,7 +7,7 @@ import models
 import schemas
 from auth_utils import hashear_password, verificar_password
 
-from jwt_utils import crear_access_token, crear_refresh_token, validar_refresh_token, revocar_refresh_token, obtener_usuario_actual
+from jwt_utils import crear_access_token, crear_refresh_token, validar_refresh_token, revocar_refresh_token, obtener_usuario_actual, requerir_rol
 
 Base.metadata.create_all(bind=engine)
 
@@ -86,3 +86,20 @@ def refrescar_token(datos: schemas.RefreshTokenRequest, db: Session = Depends(ge
 def logout(datos: schemas.RefreshTokenRequest):
     revocar_refresh_token(datos.refresh_token)
     return {"mensaje": "Sesión cerrada correctamente"}
+
+@app.get("/admin/usuarios", response_model=list[schemas.UsuarioRespuesta])
+def listar_usuarios(db: Session = Depends(get_db), _: models.Usuario = Depends(requerir_rol("admin"))):
+    return db.query(models.Usuario).all()
+
+@app.patch("/admin/usuarios/{usuario_id}/rol", response_model=schemas.UsuarioRespuesta)
+def cambiar_rol(usuario_id: int, datos: schemas.CambiarRol, db: Session = Depends(get_db), _: models.Usuario = Depends(requerir_rol("admin"))):
+    usuario = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
+
+    if usuario is None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+
+    usuario.rol = datos.nuevo_rol
+    db.commit()
+    db.refresh(usuario)
+
+    return usuario

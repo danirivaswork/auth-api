@@ -73,3 +73,13 @@ def obtener_usuario_actual(credenciales: HTTPAuthorizationCredentials = Depends(
         raise credenciales_invalidas
 
     return usuario
+
+def requerir_rol(rol_requerido: str):
+    def verificar_rol(usuario_actual: models.Usuario = Depends(obtener_usuario_actual)):
+        if usuario_actual.rol != rol_requerido:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tenés permisos para acceder a este recurso"
+            )
+        return usuario_actual
+    return verificar_rol

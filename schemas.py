@@ -18,3 +18,6 @@ class UsuarioLogin(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
+
+class CambiarRol(BaseModel):
+    nuevo_rol: str
